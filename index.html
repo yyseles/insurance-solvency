@@ -70,6 +70,15 @@
   .chart{width:100%}
   .ovTbl th,.ovTbl td{padding:5px 5px}
   .ovTbl thead th{padding:5px 5px}
+  .ovC-seg{width:20%}.ovC-val{width:10%}.ovC-n{width:7%}.ovC-rate{width:9%}.ovC-spark{width:24%}
+  .ovTbl td,.ovTbl th{overflow:hidden}
+  @media(max-width:760px){
+    .ovC-seg{width:23%}.ovC-val{width:9%}.ovC-n{width:8%}.ovC-rate{width:11%}.ovC-spark{width:22%}
+    .ovTbl th,.ovTbl td{padding:3px 2px}
+    .ovTbl{font-size:11.5px !important}
+    .ovPill{font-size:10.5px !important;padding:1px 3px !important}
+    .ovTbl td{padding-left:6px !important}
+  }
   .row-ctl{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
   table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
   th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:right}
@@ -566,6 +575,6 @@
 
       <script src="compare_config.js"></script>
       <script src="life_capital_detail.js?v=20261103"></script>
-      <script src="app.js?v=20261216h"></script>
+      <script src="app.js?v=20261216i"></script>
 </body>
 </html>

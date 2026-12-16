@@ -960,6 +960,12 @@ let LIFE_CAP_DETAIL = {"companies":["爱心人寿","安联人寿","百年人寿"
     });
   }
   // 全行业概览：列示各细分板块最新一期的偿付能力概览
+  // 窄窗口兜底：容器不足 640px 时整表等比缩小，保证不出现横向滚动条且内容不被截断
+  function fitOv(){
+    const w=document.getElementById('ovWrap'), z=document.querySelector('.ovZoom'); if(!w||!z) return;
+    const cw=w.clientWidth-2; z.style.zoom=(cw<640)?(cw/640).toFixed(3):1;
+  }
+  window.addEventListener('resize',()=>setTimeout(fitOv,0));
   function renderAllOverview(){
     const segs = SEG_ORDER.filter(s=>D.segments[s]);
     const rows = segs.map(seg=>{
@@ -1078,7 +1084,7 @@ let LIFE_CAP_DETAIL = {"companies":["爱心人寿","安联人寿","百年人寿"
     box.innerHTML =
       '<div class="hint" style="margin-bottom:12px">● <b>蓝点=自算加权口径</b>（平台基于个体披露自算：综合=Σ实际资本/Σ最低资本，核心同理）；● <b>橙点=监管披露口径</b>（金融监管总局披露的行业平均，集团及「其中」子集无此口径，以「—」表示）。各口径数值<b>下方的胶囊为较上一披露期的变动</b>（百分点，▼红降 / ▲绿升；对比基期见每行板块名下方标注：季度板块=上季度，集团=上年末，Q1=上年年度）。达标率按已披露公司计（≥90%绿 / 80–90%橙 / &lt;80%红）。趋势线为近6期综合充足率：<b>橙线=监管披露口径</b>（产险/人身险/再保险主行），<b>蓝线=自算加权</b>（集团主行），灰线=子集自算加权；仅标注首末两期数值与期次。</div>'+
       '<div class="card"><h3>各板块最新偿付能力概览</h3>'+
-        '<div style="overflow-x:hidden;overflow-y:hidden;border:1px solid var(--line);border-radius:10px;position:relative"><table class="ovTbl" style="width:100%;table-layout:fixed;font-size:12.5px;border-collapse:separate;border-spacing:fixed">'+
+        '<div id="ovWrap" style="overflow:hidden;border:1px solid var(--line);border-radius:10px;position:relative"><div class="ovZoom" style="overflow:hidden"><table class="ovTbl" style="width:100%;table-layout:fixed;font-size:12.5px;border-collapse:separate;border-spacing:fixed">'+
           '<colgroup><col class="ovC-seg"><col class="ovC-val"><col class="ovC-val"><col class="ovC-val"><col class="ovC-val"><col class="ovC-n"><col class="ovC-rate"><col class="ovC-spark"></colgroup>'+
           '<thead><tr style="background:#f0f4fa">'+
             '<th rowspan="2" style="text-align:left;padding:8px 10px">板块 · 报告期</th>'+
@@ -1096,7 +1102,8 @@ let LIFE_CAP_DETAIL = {"companies":["爱心人寿","安联人寿","百年人寿"
           '</tr></thead>'+
           '<tbody>'+tbody+'</tbody>'+
         '</table>'+
-      '</div></div>'+
+      '</div></div></div>'+
+      fitOv();
       '<p style="font-size:11.5px;color:var(--sub);margin-top:8px;line-height:1.7">注：上市保险集团包括平安集团、人保集团、太保集团、太平集团共4家；上市财险公司包括平安产险、人保财险、太保财险、太平财险、众安财产、大地财产共6家；上市人身险公司包括平安寿险、人保寿险、太保寿险、太平人寿、中国人寿、新华保险共6家；银保系公司包括工银安盛、光大永明、建信人寿、交银人寿、中荷人寿、农银人寿、中银三星、中邮人寿、招商信诺共9家。</p>'+
       '<div class="grid2" style="min-width:0">'+
         '<div class="card" style="min-width:0;overflow:hidden"><h3>保险集团控股公司 · 综合 vs 核心</h3><div id="allBar_group" class="chart" style="height:320px"></div></div>'+

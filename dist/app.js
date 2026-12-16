@@ -264,7 +264,6 @@
   // 全行业概览：列示各细分板块最新一期的偿付能力概览
   function renderAllOverview(){
     const segs = SEG_ORDER.filter(s=>D.segments[s]);
-    const regPct=v=>(v==null)?'—':v.toFixed(1)+'%';
     const rows = segs.map(seg=>{
       const s=D.segments[seg];
       const saveC=COMPS, saveD=DATA, saveK=KEY2PERIOD, saveTL=TL;
@@ -282,8 +281,12 @@
       // 较上期口径：一律取序列上一披露期（集团26Q2的上期=2025年度[即25Q4]；产寿再Q3的上期=Q2，Q1的上期=上年年度）
       const i=TL.indexOf(lastK); const pK=i>0?TL[i-1]:null;
       const pwC=pK?weightedAt(pK,'C'):null, pwD=pK?weightedAt(pK,'D'):null;
+      const pLabel=pK?KEY2PERIOD[pK].label:null;
+      const regSet=(REG_INDUSTRY&&REG_INDUSTRY.data[seg])?REG_INDUSTRY.data[seg]:null;
+      const regPrev=(regSet&&pK)?regSet[pK]:null;
+      const spark=TL.slice(-6).map(k=>({k,lab:KEY2PERIOD[k].label,v:weightedAt(k,'C')}));
       COMPS=saveC; DATA=saveD; KEY2PERIOD=saveK; TL=saveTL;
-      return {seg,name:SEG_NAMES[seg],label:lastP.label,wC,wD,reg,n,rate,pwC,pwD};
+      return {seg,name:SEG_NAMES[seg],label:lastP.label,wC,wD,reg,n,rate,pwC,pwD,pLabel,regPrev,spark};
     });
     // 「其中」子集定义（在每个板块主行下展开）
     const SUBSETS = {
@@ -321,51 +324,78 @@
     }
     const box=document.getElementById('overviewAll');
     // 先释放旧图表实例，避免 innerHTML 重建后实例仍绑定到已移除的旧 DOM（导致切换回此 tab 时图不显示）
-    ['allBar_group','allBar_property','allBar_life','allBar_reins'].forEach(id=>{ if(charts[id]){ try{charts[id].dispose();}catch(e){} charts[id]=null; } });
+    ['allBar_group','allBar_property','allBar_life','allBar_reins','spark_group','spark_property','spark_life','spark_reins'].forEach(id=>{ if(charts[id]){ try{charts[id].dispose();}catch(e){} charts[id]=null; } });
     // 组装表格 tbody：每个板块主行 + 其「其中」子集行
     const segRowMap={}; rows.forEach(r=>segRowMap[r.seg]=r);
-    // 同比变动单元格（百分点，红降绿升）；达标率着色（≥90绿/80–90橙/<80红）
-    const dChg=(cur,prev)=>(cur==null||prev==null)?'<td>—</td>':(()=>{const d=(cur-prev)*100;
-      const c=d<0?'#e74c3c':(d>0?'#27ae60':'#888');
-      return `<td style="color:${c};font-weight:600">${(d>0?'+':'')+d.toFixed(1)}%</td>`;})();
-    const rateTd=rate=>{const p=rate*100;const c=p>=90?'#27ae60':(p>=80?'#e67e22':'#e74c3c');
-      return `<td style="color:${c};font-weight:600">${p.toFixed(1)}%</td>`;};
+    // 胶囊徽标与单元格构造（▼红降/▲绿升/0灰平；达标率 ≥90绿/80–90橙/<80红）
+    const pill=(txt,bg,fg)=>`<span style="display:inline-block;padding:1px 9px;border-radius:10px;font-size:12px;font-weight:600;background:${bg};color:${fg};white-space:nowrap">${txt}</span>`;
+    const chgCell=(cur,prev)=>{ if(cur==null||prev==null) return '<td style="text-align:center;color:#8a97a8">—</td>';
+      const d=(cur-prev)*100; const up=d>0.049,dn=d<-0.049;
+      const p=up?pill('▲'+d.toFixed(1),'#e6f6ec','#1e8e4e'):dn?pill('▼'+Math.abs(d).toFixed(1),'#fdeaea','#c0392b'):pill('0.0','#eef1f5','#68788f');
+      return `<td style="text-align:center">${p}</td>`; };
+    const ratePill=rate=>{const p=rate*100;
+      return pill(p.toFixed(1)+'%', p>=90?'#e6f6ec':p>=80?'#fdf3e7':'#fdeaea', p>=90?'#1e8e4e':p>=80?'#d35400':'#c0392b');};
+    // 监管披露单元格（橙=监管口径；下方灰色小字=该口径较上期变动，方案B）
+    const regCell=(r,field)=>{ const cur=r.reg?r.reg[field]:null; if(cur==null) return '<td style="text-align:center;color:#8a97a8">—</td>';
+      const pv=(r.regPrev&&r.regPrev[field]!=null)?r.regPrev[field]:null;
+      let sub='';
+      if(pv!=null){ const d=cur-pv; const up=d>0.049,dn=d<-0.049;
+        const c=dn?'#c0392b':up?'#1e8e4e':'#68788f';
+        sub=`<div style="font-size:11px;font-weight:600;color:${c};margin-top:1px">${up?'▲':dn?'▼':'—'}${Math.abs(d).toFixed(1)}</div>`; }
+      return `<td style="text-align:center;background:#f0f5fc"><div style="color:#e67e22;font-weight:600">${cur.toFixed(1)}%</div>${sub}</td>`; };
+    // 板块列：板块名 + 期次胶囊 + 行内标注对比基期（动态生成，如「较 26Q2」「较 25年末」）
+    const shortP=l=>{let m=l.match(/(\d{4})年第(\d+)季度/);if(m)return m[1].slice(2)+'Q'+m[2];m=l.match(/(\d{4})年$/);if(m)return m[1].slice(2)+'年末';return l;};
+    const segCell=r=>`<td style="text-align:left;padding-left:12px"><div style="font-weight:600">${r.name}</div><div style="margin-top:2px;white-space:nowrap"><span style="font-size:11px;background:#eef2f8;color:#5b6b82;padding:1px 8px;border-radius:9px">${r.label}</span>${r.pLabel?` <span style="font-size:11px;color:#8a97a8">较 ${shortP(r.pLabel)}</span>`:''}</div></td>`;
     let tbody='';
     rows.forEach(r=>{
-      const regTd = (has, v)=> has ? `<td style="background:#e8eefa;color:#2f6fed;font-weight:700">${v}</td>` : `<td>—</td>`;
-      tbody += `<tr>`+
-        `<td style="text-align:left;font-weight:600">${r.name}</td>`+
-        `<td>${r.label}</td>`+
-        `<td style="color:${colorFor(r.wC,1.0)};font-weight:600">${pct(r.wC)}</td>`+
-        regTd(!!r.reg, r.reg?regPct(r.reg.C):null)+
-        dChg(r.wC,r.pwC)+
-        `<td style="color:${colorFor(r.wD,0.5)};font-weight:600">${pct(r.wD)}</td>`+
-        regTd(!!r.reg, r.reg?regPct(r.reg.D):null)+
-        dChg(r.wD,r.pwD)+
-        `<td>${r.n} 家</td>`+
-        rateTd(r.rate)+
+      tbody += `<tr style="border-bottom:1px solid #eef1f5">`+
+        segCell(r)+
+        `<td style="text-align:center;border-left:1px solid #e3e9f2;color:${colorFor(r.wC,1.0)};font-weight:600">${pct(r.wC)}</td>`+
+        regCell(r,'C')+
+        chgCell(r.wC,r.pwC)+
+        `<td style="text-align:center;border-left:1px solid #e3e9f2;color:${colorFor(r.wD,0.5)};font-weight:600">${pct(r.wD)}</td>`+
+        regCell(r,'D')+
+        chgCell(r.wD,r.pwD)+
+        `<td style="text-align:center">${r.n} 家</td>`+
+        `<td style="text-align:center">${ratePill(r.rate)}</td>`+
+        `<td style="text-align:center"><div id="spark_${r.seg}" style="height:34px;width:130px;display:inline-block"></div></td>`+
       `</tr>`;
       (SUBSETS[r.seg]||[]).forEach(sb=>{
         const sr=subRow(r.seg, sb.companies);
-        tbody += `<tr style="background:#fafbfc">`+
-          `<td style="text-align:left;padding-left:24px;color:#556">${sb.label}</td>`+
+        tbody += `<tr style="background:#fafbfc;border-bottom:1px solid #f0f3f8">`+
+          `<td style="text-align:left;padding-left:24px;color:#556;border-left:3px solid #cfd9e8">${sb.label}</td>`+
+          `<td style="text-align:center;border-left:1px solid #e3e9f2;color:${colorFor(sr.wC,1.0)};font-weight:600">${pct(sr.wC)}</td>`+
+          `<td style="text-align:center;color:#8a97a8">—</td>`+
+          chgCell(sr.wC,sr.pwC)+
+          `<td style="text-align:center;border-left:1px solid #e3e9f2;color:${colorFor(sr.wD,0.5)};font-weight:600">${pct(sr.wD)}</td>`+
+          `<td style="text-align:center;color:#8a97a8">—</td>`+
+          chgCell(sr.wD,sr.pwD)+
+          `<td style="text-align:center">${sr.n} 家</td>`+
+          `<td style="text-align:center">${ratePill(sr.rate)}</td>`+
           `<td></td>`+
-          `<td style="color:${colorFor(sr.wC,1.0)};font-weight:600">${pct(sr.wC)}</td>`+
-          `<td>—</td>`+
-          dChg(sr.wC,sr.pwC)+
-          `<td style="color:${colorFor(sr.wD,0.5)};font-weight:600">${pct(sr.wD)}</td>`+
-          `<td>—</td>`+
-          dChg(sr.wD,sr.pwD)+
-          `<td>${sr.n} 家</td>`+
-          rateTd(sr.rate)+
         `</tr>`;
       });
     });
     box.innerHTML =
-      '<div class="hint" style="margin-bottom:14px">以下为各细分板块最新报告期的行业偿付能力概览。计算加权口径为本平台基于个体披露自算（综合=Σ实际资本/Σ最低资本，核心=Σ核心资本/Σ最低资本）；<b>监管披露口径（淡蓝底高亮）</b>为金融监管总局直接披露的行业平均数（集团暂无监管披露口径，以「—」表示）。「Δ综合 / Δ核心」为<b>较上期</b>变动（上一披露期：季度板块=上季度[Q1的上期为上年年度]，集团=上年年末；百分点，红降绿升）；「达标率」按已披露公司计（≥90%绿 / 80–90%橙 / <80%红）。「其中」子集行仅列计算加权口径，监管披露口径不区分子集，统一以「—」表示。</div>'+
+      '<div class="hint" style="margin-bottom:12px">● <b>蓝点=自算加权口径</b>（平台基于个体披露自算：综合=Σ实际资本/Σ最低资本，核心同理）；● <b>橙点=监管披露口径</b>（金融监管总局披露的行业平均，集团暂无披露以「—」表示，其下方灰色小字为该口径较上期变动）。「变动」为<b>较上一披露期</b>（百分点，▼红降 / ▲绿升；每行板块名下已标注对比基期：季度板块=上季度，集团=上年末，Q1=上年年度）。达标率按已披露公司计（≥90%绿 / 80–90%橙 / &lt;80%红）。</div>'+
       '<div class="card"><h3>各板块最新偿付能力概览</h3>'+
-        '<div style="overflow-x:auto;border:1px solid var(--line);border-radius:10px"><table style="width:100%;min-width:680px;table-layout:auto;font-size:13px;border-collapse:separate;border-spacing:0">'+
-          '<thead><tr><th>板块</th><th>最新期</th><th>综合(加权)</th><th>综合(监管)</th><th>Δ综合</th><th>核心(加权)</th><th>核心(监管)</th><th>Δ核心</th><th>样本数</th><th>达标率</th></tr></thead>'+
+        '<div style="overflow-x:auto;border:1px solid var(--line);border-radius:10px"><table style="width:100%;min-width:960px;table-layout:auto;font-size:13px;border-collapse:separate;border-spacing:0">'+
+          '<thead><tr style="background:#f0f4fa">'+
+            '<th rowspan="2" style="text-align:left;padding:8px 10px">板块 · 报告期</th>'+
+            '<th colspan="3" style="padding:6px 8px;border-left:1px solid #e3e9f2">综合偿付能力充足率</th>'+
+            '<th colspan="3" style="padding:6px 8px;border-left:1px solid #e3e9f2">核心偿付能力充足率</th>'+
+            '<th rowspan="2" style="padding:8px 10px">样本数</th>'+
+            '<th rowspan="2" style="padding:8px 10px">达标率</th>'+
+            '<th rowspan="2" style="padding:8px 10px">综合 · 近6期趋势</th>'+
+          '</tr>'+
+          '<tr style="background:#f0f4fa">'+
+            '<th style="padding:3px 8px;font-size:12px"><span style="color:#2f6fed">●</span> 加权</th>'+
+            '<th style="padding:3px 8px;font-size:12px"><span style="color:#e67e22">●</span> 监管</th>'+
+            '<th style="padding:3px 8px;font-size:12px">变动</th>'+
+            '<th style="padding:3px 8px;font-size:12px;border-left:1px solid #e3e9f2"><span style="color:#2f6fed">●</span> 加权</th>'+
+            '<th style="padding:3px 8px;font-size:12px"><span style="color:#e67e22">●</span> 监管</th>'+
+            '<th style="padding:3px 8px;font-size:12px">变动</th>'+
+          '</tr></thead>'+
           '<tbody>'+tbody+'</tbody>'+
         '</table>'+
       '</div>'+
@@ -376,6 +406,21 @@
         '<div class="card"><h3>人身保险公司 · 综合 vs 核心</h3><div id="allBar_life" class="chart" style="height:320px"></div></div>'+
         '<div class="card"><h3>再保险公司 · 综合 vs 核心</h3><div id="allBar_reins" class="chart" style="height:320px"></div></div>'+
       '</div>';
+    // 表内迷你趋势线：各板块主行 · 近6期综合充足率（加权）
+    rows.forEach(r=>{
+      const el=document.getElementById('spark_'+r.seg); if(!el) return;
+      const c=echarts.init(el); charts['spark_'+r.seg]=c;
+      c.setOption({
+        grid:{left:3,right:42,top:5,bottom:3},
+        tooltip:{trigger:'axis',formatter:ps=>{const p=ps[0];const pt=r.spark.find(x=>x.k===p.name);return (pt?pt.lab:p.name)+'：'+(p.value==null?'—':p.value.toFixed(1)+'%');}},
+        xAxis:{type:'category',data:r.spark.map(p=>p.k),show:false},
+        yAxis:{type:'value',show:false,scale:true},
+        series:[{type:'line',data:r.spark.map(p=>p.v==null?null:+(p.v*100).toFixed(2)),
+          symbol:'circle',symbolSize:3,showSymbol:false,connectNulls:true,
+          lineStyle:{width:1.6,color:'#2f6fed'},itemStyle:{color:'#2f6fed'},
+          endLabel:{show:true,formatter:p=>(p.value==null?'':p.value.toFixed(1)+'%'),fontSize:10,color:'#2f6fed',offset:[2,0]}}]
+      });
+    });
     const barLabel={show:true,position:'top',fontSize:10,color:'#666',formatter:p=>p.value!=null?p.value.toFixed(1)+'%':'—'};
     const subColors=['#16a085','#8e44ad','#c0392b','#16a0a0'];
     [['group','allBar_group'],['property','allBar_property'],['life','allBar_life'],['reins','allBar_reins']].forEach(([seg,id])=>{

@@ -360,7 +360,7 @@
         chgCell(r.wD,r.pwD)+
         `<td style="text-align:center">${r.n} 家</td>`+
         `<td style="text-align:center">${ratePill(r.rate)}</td>`+
-        `<td style="text-align:center"><div id="spark_${r.seg}" style="height:46px;width:250px;display:inline-block"></div></td>`+
+        `<td style="text-align:center"><div id="spark_${r.seg}" style="height:44px;width:230px;display:inline-block"></div></td>`+
       `</tr>`;
       (SUBSETS[r.seg]||[]).forEach((sb,si)=>{
         const sr=subRow(r.seg, sb.companies);
@@ -375,7 +375,7 @@
           chgCell(sr.wD,sr.pwD)+
           `<td style="text-align:center">${sr.n} 家</td>`+
           `<td style="text-align:center">${ratePill(sr.rate)}</td>`+
-          `<td style="text-align:center"><div id="spark_${r.seg}_s${si}" style="height:46px;width:250px;display:inline-block"></div></td>`+
+          `<td style="text-align:center"><div id="spark_${r.seg}_s${si}" style="height:44px;width:230px;display:inline-block"></div></td>`+
         `</tr>`;
       });
     });
@@ -418,15 +418,16 @@
       const c=echarts.init(el); charts[def.id]=c;
       const shortP2=l=>{let m=l.match(/(\d{4})年第(\d+)季度/);if(m)return m[1].slice(2)+'Q'+m[2];m=l.match(/(\d{4})年$/);if(m)return m[1].slice(2)+'年末';return l;};
       c.setOption({
-        grid:{left:4,right:4,top:15,bottom:16},
+        grid:{left:16,right:22,top:15,bottom:16},
         tooltip:{trigger:'axis',formatter:ps=>{const p=ps[0];const pt=def.spark.find(x=>x.k===p.name);return (pt?pt.lab:p.name)+'：'+(p.value==null?'—':p.value.toFixed(1)+'%');}},
         xAxis:{type:'category',data:def.spark.map(p=>p.k),axisLine:{show:false},axisTick:{show:false},
-          axisLabel:{show:true,fontSize:9,color:'#9aa7b5',interval:0,formatter:shortP2}},
+          axisLabel:{show:true,fontSize:9,color:'#9aa7b5',interval:(i)=>i===0||i===def.spark.length-1,formatter:shortP2}},
         yAxis:{type:'value',show:false,scale:true},
         series:[{type:'line',data:def.spark.map(p=>p.v==null?null:+(p.v*100).toFixed(2)),
           symbol:'circle',symbolSize:3.5,showSymbol:true,connectNulls:true,
           lineStyle:{width:1.6,color:def.color},itemStyle:{color:def.color},
-          label:{show:true,position:'top',fontSize:9.5,color:def.color,formatter:p=>p.value==null?'':p.value.toFixed(1)}}]
+          label:{show:true,position:'top',fontSize:9.5,color:def.color,
+            formatter:p=>(p.dataIndex===0||p.dataIndex===def.spark.length-1)?(p.value==null?'':p.value.toFixed(1)):''}}]
       });
     });
     const barLabel={show:true,position:'top',fontSize:10,color:'#666',formatter:p=>p.value!=null?p.value.toFixed(1)+'%':'—'};

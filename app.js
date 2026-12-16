@@ -284,7 +284,9 @@
       const pLabel=pK?KEY2PERIOD[pK].label:null;
       const regSet=(REG_INDUSTRY&&REG_INDUSTRY.data[seg])?REG_INDUSTRY.data[seg]:null;
       const regPrev=(regSet&&pK)?regSet[pK]:null;
-      const spark=TL.slice(-6).map(k=>({k,lab:KEY2PERIOD[k].label,v:weightedAt(k,'C')}));
+      // 近6期趋势：有监管披露数的板块（产/寿/再）主行用监管口径综合充足率；集团无监管披露，用自算加权
+      const spark=TL.slice(-6).map(k=>{const rr=(regSet&&regSet[k]&&regSet[k].C!=null)?regSet[k].C/100:null;
+        return {k,lab:KEY2PERIOD[k].label,v:(rr!=null?rr:weightedAt(k,'C')),src:(rr!=null?'监管披露':'自算加权')};});
       COMPS=saveC; DATA=saveD; KEY2PERIOD=saveK; TL=saveTL;
       return {seg,name:SEG_NAMES[seg],label:lastP.label,wC,wD,reg,n,rate,pwC,pwD,pLabel,regPrev,spark};
     });
@@ -360,7 +362,7 @@
         chgCell(r.wD,r.pwD)+
         `<td style="text-align:center">${r.n} 家</td>`+
         `<td style="text-align:center">${ratePill(r.rate)}</td>`+
-        `<td style="text-align:center"><div id="spark_${r.seg}" style="height:44px;width:230px;display:inline-block"></div></td>`+
+        `<td style="text-align:center"><div id="spark_${r.seg}" style="height:56px;width:230px;display:inline-block"></div></td>`+
       `</tr>`;
       (SUBSETS[r.seg]||[]).forEach((sb,si)=>{
         const sr=subRow(r.seg, sb.companies);
@@ -375,14 +377,14 @@
           chgCell(sr.wD,sr.pwD)+
           `<td style="text-align:center">${sr.n} 家</td>`+
           `<td style="text-align:center">${ratePill(sr.rate)}</td>`+
-          `<td style="text-align:center"><div id="spark_${r.seg}_s${si}" style="height:44px;width:230px;display:inline-block"></div></td>`+
+          `<td style="text-align:center"><div id="spark_${r.seg}_s${si}" style="height:56px;width:230px;display:inline-block"></div></td>`+
         `</tr>`;
       });
     });
     box.innerHTML =
-      '<div class="hint" style="margin-bottom:12px">● <b>蓝点=自算加权口径</b>（平台基于个体披露自算：综合=Σ实际资本/Σ最低资本，核心同理）；● <b>橙点=监管披露口径</b>（金融监管总局披露的行业平均，集团暂无披露以「—」表示，其下方灰色小字为该口径较上期变动）。「变动」为<b>较上一披露期</b>（百分点，▼红降 / ▲绿升；每行板块名下已标注对比基期：季度板块=上季度，集团=上年末，Q1=上年年度）。达标率按已披露公司计（≥90%绿 / 80–90%橙 / &lt;80%红）。</div>'+
+      '<div class="hint" style="margin-bottom:12px">● <b>蓝点=自算加权口径</b>（平台基于个体披露自算：综合=Σ实际资本/Σ最低资本，核心同理）；● <b>橙点=监管披露口径</b>（金融监管总局披露的行业平均，集团暂无披露以「—」表示，其下方灰色小字为该口径较上期变动）。「变动」为<b>较上一披露期</b>（百分点，▼红降 / ▲绿升；每行板块名下已标注对比基期：季度板块=上季度，集团=上年末，Q1=上年年度）。达标率按已披露公司计（≥90%绿 / 80–90%橙 / &lt;80%红）。趋势线为近6期综合充足率：<b>橙线=监管披露口径</b>（产险/人身险/再保险主行），<b>蓝线=自算加权</b>（集团主行），灰线=子集自算加权；仅标注首末两期数值与期次。</div>'+
       '<div class="card"><h3>各板块最新偿付能力概览</h3>'+
-        '<div style="overflow-x:auto;border:1px solid var(--line);border-radius:10px"><table style="width:100%;min-width:1100px;table-layout:auto;font-size:13px;border-collapse:separate;border-spacing:0">'+
+        '<div style="overflow-x:auto;overflow-y:hidden;border:1px solid var(--line);border-radius:10px"><table style="width:100%;min-width:1100px;table-layout:auto;font-size:13px;border-collapse:separate;border-spacing:0">'+
           '<thead><tr style="background:#f0f4fa">'+
             '<th rowspan="2" style="text-align:left;padding:8px 10px">板块 · 报告期</th>'+
             '<th colspan="3" style="padding:6px 8px;border-left:1px solid #e3e9f2">综合偿付能力充足率</th>'+
@@ -401,32 +403,32 @@
           '</tr></thead>'+
           '<tbody>'+tbody+'</tbody>'+
         '</table>'+
-      '</div>'+
+      '</div></div>'+
       '<p style="font-size:11.5px;color:var(--sub);margin-top:8px;line-height:1.7">注：上市保险集团包括平安集团、人保集团、太保集团、太平集团共4家；上市财险公司包括平安产险、人保财险、太保财险、太平财险、众安财产、大地财产共6家；上市人身险公司包括平安寿险、人保寿险、太保寿险、太平人寿、中国人寿、新华保险共6家；银保系公司包括工银安盛、光大永明、建信人寿、交银人寿、中荷人寿、农银人寿、中银三星、中邮人寿、招商信诺共9家。</p>'+
-      '<div class="grid2">'+
-        '<div class="card"><h3>保险集团控股公司 · 综合 vs 核心</h3><div id="allBar_group" class="chart" style="height:320px"></div></div>'+
-        '<div class="card"><h3>财产保险公司 · 综合 vs 核心</h3><div id="allBar_property" class="chart" style="height:320px"></div></div>'+
-        '<div class="card"><h3>人身保险公司 · 综合 vs 核心</h3><div id="allBar_life" class="chart" style="height:320px"></div></div>'+
-        '<div class="card"><h3>再保险公司 · 综合 vs 核心</h3><div id="allBar_reins" class="chart" style="height:320px"></div></div>'+
+      '<div class="grid2" style="min-width:0">'+
+        '<div class="card" style="min-width:0"><h3>保险集团控股公司 · 综合 vs 核心</h3><div id="allBar_group" class="chart" style="height:320px"></div></div>'+
+        '<div class="card" style="min-width:0"><h3>财产保险公司 · 综合 vs 核心</h3><div id="allBar_property" class="chart" style="height:320px"></div></div>'+
+        '<div class="card" style="min-width:0"><h3>人身保险公司 · 综合 vs 核心</h3><div id="allBar_life" class="chart" style="height:320px"></div></div>'+
+        '<div class="card" style="min-width:0"><h3>再保险公司 · 综合 vs 核心</h3><div id="allBar_reins" class="chart" style="height:320px"></div></div>'+
       '</div>';
     // 表内迷你趋势线：主行 + 全部子集行 · 近6期综合充足率（加权），逐期数值标注 + 期次缩写横轴
     const sparkDefs=[];
-    rows.forEach(r=>sparkDefs.push({id:'spark_'+r.seg, spark:r.spark, color:'#2f6fed'}));
+    rows.forEach(r=>sparkDefs.push({id:'spark_'+r.seg, spark:r.spark, color:(r.reg&&r.reg.C!=null)?'#e67e22':'#2f6fed'}));
     subSparks.forEach(d=>sparkDefs.push({id:d.id, spark:d.spark, color:'#7d8fa8'}));
     sparkDefs.forEach(def=>{
       const el=document.getElementById(def.id); if(!el) return;
       const c=echarts.init(el); charts[def.id]=c;
       const shortP2=l=>{let m=l.match(/(\d{4})年第(\d+)季度/);if(m)return m[1].slice(2)+'Q'+m[2];m=l.match(/(\d{4})年$/);if(m)return m[1].slice(2)+'年末';return l;};
       c.setOption({
-        grid:{left:16,right:22,top:15,bottom:16},
-        tooltip:{trigger:'axis',formatter:ps=>{const p=ps[0];const pt=def.spark.find(x=>x.k===p.name);return (pt?pt.lab:p.name)+'：'+(p.value==null?'—':p.value.toFixed(1)+'%');}},
+        grid:{left:26,right:26,top:18,bottom:17},
+        tooltip:{trigger:'axis',formatter:ps=>{const p=ps[0];const pt=def.spark.find(x=>x.k===p.name);return (pt?pt.lab+'（'+pt.src+'）':p.name)+'：'+(p.value==null?'—':p.value.toFixed(1)+'%');}},
         xAxis:{type:'category',data:def.spark.map(p=>p.k),axisLine:{show:false},axisTick:{show:false},
           axisLabel:{show:true,fontSize:9,color:'#9aa7b5',interval:(i)=>i===0||i===def.spark.length-1,formatter:shortP2}},
-        yAxis:{type:'value',show:false,scale:true},
+        yAxis:{type:'value',show:false,scale:true,max:v=>v.max+(v.max-v.min||v.max*0.05)*0.45},
         series:[{type:'line',data:def.spark.map(p=>p.v==null?null:+(p.v*100).toFixed(2)),
           symbol:'circle',symbolSize:3.5,showSymbol:true,connectNulls:true,
           lineStyle:{width:1.6,color:def.color},itemStyle:{color:def.color},
-          label:{show:true,position:'top',fontSize:9.5,color:def.color,
+          label:{show:true,position:'top',fontSize:9.5,color:def.color,distance:3,
             formatter:p=>(p.dataIndex===0||p.dataIndex===def.spark.length-1)?(p.value==null?'':p.value.toFixed(1)):''}}]
       });
     });
@@ -1570,7 +1572,7 @@
     document.getElementById('aboutToggle').onclick=()=>{ao.style.display='block';};
     document.getElementById('aboutClose').onclick=()=>{ao.style.display='none';};
     ao.onclick=e=>{if(e.target===ao)ao.style.display='none';};
-    window.addEventListener('resize',()=>Object.values(charts).forEach(c=>c.resize()));
+    window.addEventListener('resize',()=>Object.values(charts).forEach(c=>{if(c)try{c.resize();}catch(e){}}));
   }
 
   // ---------- 上市公司及其他主要公司对比 ----------
